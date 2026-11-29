@@ -6,46 +6,32 @@
 
 Cairn 把已经确认的项目决定保存在你拥有的仓库中，并在正确的任务时刻，把正确的决定带入当前 Context。支持 Claude Code、Codex，以及能够加载 `SKILL.md`、读取本地文件和运行 Python 的其他 Agent。
 
-![Cairn Context 架构：路由式 Skill 与三层召回](docs/assets/mechanism.zh.svg)
+![老账册、蓝色小笔记本、放大镜和石堆](docs/assets/cover.webp)
 
-*Agent 判断相关性。L2 临时且可校验。L3 保存长期事实。*
+*默认召回：先浏览当前决定索引，再读相关原文。L2 按需使用，L3 保存长期事实。*
 
-## 这次形成的结构
+## 默认召回：索引到原文
 
-Cairn 由两个相互配合的平面组成。
+先检查校验与索引状态；索引当前有效且可完整浏览时再读取：
 
-### Skill 控制层
+```bash
+python3 ~/cairn/scripts/cairn.py status --project your-project
+cat ~/cairn/projects/your-project/decisions-index.md
+```
 
-`SKILL.md` 保持紧凑，只保留产品边界、六条 Hard rules、配置解析和任务路由。Agent 只在当前任务需要时加载一份具体合同：
+索引用于导航。采用结论或适用边界前，打开相关原文：
 
-- `references/recall.md`：寻找决定并判断 Context 是否完整；
-- `references/record.md`：创建、替代、撤销或纠正决定；
-- `references/operations.md`：恢复中断写入并处理同步；
-- `references/access.md`：精确的 CLI 与 JSON 合同。
+```bash
+python3 ~/cairn/scripts/cairn.py get \
+  --project your-project \
+  --id decision-id
+```
 
-### Context 数据层
+索引缺失、过期或过大时，使用 `list --project your-project`，按 snapshot 继续所需分页，再用 `get` 读取原文。召回不会自动重建索引。诊断、历史链与并发变化的边界见[召回流程](references/recall.md)。
 
-Cairn 使用三层 Context，同时保持“什么是长期决定”不变：
+## 按需使用 L2 brief
 
-1. **L1 · 当前 Context**：宿主 Agent 当前的任务、用户输入和已经读入的证据。
-2. **L2 · Hot Context brief**：由宿主短期持有、限定在一个项目和工作线程内的候选决定。
-3. **L3 · 长期决定**：唯一事实来源，保存原始记录、历史链、纠正和 revision。
-
-L1 已有足够依据时，Agent 直接继续。缺少决定时，先检查 L2；L2 不完整、过期、被截断、存在冲突或不足以支撑判断时，再读取准确的 L3 原始记录。已知决定 ID、纠正、撤销、替代和高影响核对直接进入 L3。
-
-## 它能做什么
-
-- 让确认的决定跨 Agent、跨会话持续存在。
-- 为一个项目和工作线程返回有界的候选 brief。
-- 在复用前，根据当前项目 snapshot 校验 brief 是否仍然有效。
-- 在 L3 保留决定原文、scope、exclusions、推翻条件、来源和 revision。
-- 决定变化时保留旧记录和替代关系。
-- 记录纠正，而不偷偷改写历史。
-- 对不完整、冲突、过期或不安全的操作返回结构化诊断。
-
-## 体验三层召回
-
-生成一个任务级 L2 brief：
+限定主题或重复查询同一小范围时，可以生成任务级 L2 brief：
 
 ```bash
 python3 ~/cairn/scripts/cairn.py brief \
@@ -72,13 +58,44 @@ python3 ~/cairn/scripts/cairn.py brief-check \
 
 Brief 对决定 ID、标题、结论和 scope 做确定性的字面匹配，不承诺语义召回完整。没有候选不代表不存在相关决定。
 
-已知决定 ID 或需要完整依据时，直接读取 L3：
+![路由式 Skill 与按需使用的 L2 分支](docs/assets/mechanism.zh.svg)
 
-```bash
-python3 ~/cairn/scripts/cairn.py get \
-  --project your-project \
-  --id decision-id
-```
+*图中展示的是可选的 brief 路径；普通召回通过索引读取相关原文，无需经过 L2。*
+
+## 路由与可选 Context 层次
+
+默认路径是索引到原文；下面两个平面说明 Skill 与可选 brief 怎样支持这条路径。
+
+### Skill 控制层
+
+`SKILL.md` 保持紧凑，只保留产品边界、六条 Hard rules、配置解析和任务路由。Agent 只在当前任务需要时加载一份具体合同：
+
+- `references/recall.md`：寻找决定并判断 Context 是否完整；
+- `references/record.md`：创建、替代、撤销或纠正决定；
+- `references/operations.md`：恢复中断写入并处理同步；
+- `references/access.md`：精确的 CLI 与 JSON 合同。
+
+### Context 数据层
+
+Cairn 使用三层 Context，同时保持“什么是长期决定”不变：
+
+1. **L1 · 当前 Context**：宿主 Agent 当前的任务、用户输入和已经读入的证据。
+2. **L2 · Hot Context brief（可选）**：由宿主短期持有、限定在一个项目和工作线程内的候选决定。
+3. **L3 · 长期决定**：唯一事实来源，保存原始记录、历史链、纠正和 revision。
+
+L1 已有足够依据时，Agent 直接继续。缺少背景时，先浏览项目当前的决定索引，由 Agent 从摘要判断相关性，再读对应的 L3 原文。索引缺失、过期、过大或不足以支撑判断时，回退到 `list/get`。已知 ID、生命周期变更、冲突和高影响核对直接进入 L3。
+
+需要限定主题的小候选集，或用户明确要求时，才使用 L2；它不再是普通召回的必经步骤。候选不保证语义覆盖，不足以支撑判断时返回索引、`list/get` 继续查。
+
+## 它能做什么
+
+- 让确认的决定跨 Agent、跨会话持续存在。
+- 为一个项目和工作线程返回有界的候选 brief。
+- 在复用前，根据当前项目 snapshot 校验 brief 是否仍然有效。
+- 在 L3 保留决定原文、scope、exclusions、推翻条件、来源和 revision。
+- 决定变化时保留旧记录和替代关系。
+- 记录纠正，而不偷偷改写历史。
+- 对不完整、冲突、过期或不安全的操作返回结构化诊断。
 
 ## 长期决定合同
 
@@ -159,6 +176,10 @@ bash install.sh \
 
 它会拒绝覆盖非空仓库、已经存在的 Skill，或指向其他仓库的配置。
 
+要持续使用，还需检查宿主为项目加载的入口指令。安装 Skill 不保证后续任务会选用它。
+[接入流程](docs/connect.md#optional-host-entry-for-recurring-use)提供可选的项目路由片段，
+以及在新会话中检查召回、记录与普通任务的方法。安装器不会修改宿主入口文件。
+
 ## 已有安装升级
 
 更新公开源码仓库不会自动修改已经安装的 Skill 或私人仓库。先检查：
@@ -181,6 +202,8 @@ python3 install.py upgrade --codex --claude-code --json
 ```
 
 升级不会修改决定、项目文件、Protocol 正文、配置和同步设置。传入宿主参数会用公开版本替换该宿主中的 Skill 文件，因此定制过的 Skill 应先检查差异。
+
+已有项目说明中的过期 pilot 限定和能力描述需单独核对；升级脚本或 Skill 不会更新这些内容。
 
 ## 安全与恢复
 

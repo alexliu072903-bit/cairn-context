@@ -17,14 +17,21 @@ and omitted. Both readers refuse projects with a pending unified write.
 
 ## Three context layers
 
-L1 is the context of the current task, owned by the host. On a miss, use L2, the
-host's short-lived candidate projection for this project and thread. Build with
-`brief` and pass the unchanged result to `brief-check` before reuse. The host
-supplies project, thread, and literal focus; it stores no brief in the decision
-repository. The selection is deterministic and does not establish semantic
-coverage. Use L3 `list`/`get` if the brief is insufficient or incomplete, and go
-straight to L3 for a known ID, a lifecycle change, a conflict, or a high-impact
-verification.
+L1 is the context of the current task, owned by the host. On a miss, ordinary
+Agent recall browses the current project decision index, then reads relevant
+L3 originals with `get`. Check source/index status first; if the index is
+missing, stale, too large or insufficient, use `list` with snapshot-bound pages
+and `get` for originals, checking returned snapshots/revisions for changes.
+The Markdown index is navigation, not an atomic snapshot or the authority for
+a decision's full scope and history.
+
+L2 is an optional short-lived, focused candidate projection for this project
+and thread. Build with `brief` when useful or requested, and pass the unchanged
+result to `brief-check` before reuse. The host supplies project, thread, and
+literal focus; it stores no brief in the decision repository. The selection is
+deterministic and does not establish semantic coverage. Return to index/list/get
+if candidates are insufficient or incomplete. Known IDs, lifecycle changes,
+conflicts and high-impact verification go straight to exact L3 records.
 
 L3 is the configured decision repository and the sole source of truth. A change
 to any decision file in the project invalidates the older snapshot, even if

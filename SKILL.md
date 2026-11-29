@@ -5,9 +5,9 @@ description: Connect current Agent work to repository-backed project memory. Use
 
 # Cairn Context
 
-Cairn uses three layers. L1 is the host's current Context. L2 is a short-lived candidate brief owned by the host and scoped to one project and thread. L3 is the decision repository, the sole source of truth and owner of durable history. This Skill routes between them.
+Cairn connects current work to confirmed project decisions. L1 is the host's current Context. L3 is the decision repository, the sole source of truth and owner of durable history. L2 is an optional short-lived candidate brief owned by the host and scoped to one project and thread.
 
-For ordinary recall, use L2 when L1 lacks context; go to L3 if candidates are insufficient or incomplete. Go directly to L3 for known IDs, corrections, revocations, replacements, or high-impact verification. Only use a brief while it still matches its L3 source and the current focus.
+For ordinary recall, reuse adequate L1 evidence; otherwise browse the project's current decision index, judge relevance across its summaries, and read relevant original records. Use L2 only when a bounded focus-specific projection is useful or explicitly requested. Go directly to L3 for known IDs, corrections, revocations, replacements, or high-impact verification.
 
 ## Hard rules
 
@@ -25,6 +25,8 @@ Read `CAIRN_CONFIG`, else `CAIRN_CONFIG_ROOT/config.json`, else `~/.cairn/config
 The configured default identifies a home project, not the project for every task. Resolve project applicability from the current work and available project metadata; ask only when the choice remains material and ambiguous.
 
 ## Route the task
+
+Before choosing a direction that may depend on prior project decisions, check whether relevant evidence is missing from L1 and use the recall route when needed. Before handing off work, check whether the user has explicitly confirmed a durable project decision or lifecycle change and use the record route when needed. These checkpoints do not require a CLI call on every turn.
 
 - **Recall or decision-dependent work**: read [Recall relevant decisions](references/recall.md).
 - **Create, supersede, revoke or correct a decision**: read [Record durable decisions](references/record.md).

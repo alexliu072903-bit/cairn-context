@@ -91,6 +91,35 @@ class AccessTests(unittest.TestCase):
         self.assertFalse(result['complete'])
         self.assertTrue(result['errors'])
 
+    def test_missing_or_stale_index_can_fall_back_to_read_only_navigation(self):
+        code, result = self.call('reindex', '--project', 'demo')
+        self.assertEqual(code, 0, result)
+        index = self.directory.parent / 'decisions-index.md'
+        # A file added outside the writer makes the previously valid index stale.
+        (self.directory / 'two.md').write_text(decision('demo', 'two'), encoding='utf-8')
+        for missing in (False, True):
+            with self.subTest(missing=missing):
+                if missing:
+                    index.unlink()
+                before = {p.relative_to(self.root): p.read_bytes()
+                          for p in self.root.rglob('*') if p.is_file()}
+                code, status = self.call('status', '--project', 'demo')
+                self.assertEqual(code, 0, status)
+                self.assertEqual(status['state'], 'ready')
+                self.assertEqual(status['index'], 'stale')
+                code, listing = self.call('list', '--project', 'demo')
+                self.assertEqual(code, 0, listing)
+                self.assertTrue(listing['complete'])
+                self.assertEqual({item['id'] for item in listing['items']}, {'one', 'two'})
+                code, record = self.call('get', '--project', 'demo', '--id', 'two')
+                self.assertEqual(code, 0, record)
+                self.assertEqual(record['decision']['status'], 'valid')
+                self.assertEqual(status['snapshot'], listing['snapshot'])
+                self.assertEqual(record['snapshot'], listing['snapshot'])
+                after = {p.relative_to(self.root): p.read_bytes()
+                         for p in self.root.rglob('*') if p.is_file()}
+                self.assertEqual(after, before)
+
 
 class RecoveryTests(unittest.TestCase):
     setUp = AccessTests.setUp

@@ -32,6 +32,13 @@
     }
   },
   "data_plane": {
+    "illustrated_path": "optional-l2-branch",
+    "recall_policy": {
+      "default": ["reuse-adequate-l1", "check-index-status", "browse-current-index", "read-relevant-l3-originals"],
+      "index_fallback": "list-then-get",
+      "l2": "on-demand-focused-candidates",
+      "direct_l3": ["known-id", "lifecycle-change", "conflict", "high-impact-verification"]
+    },
     "title": {
       "en": "Context data plane",
       "zh": "Context 数据层"
@@ -48,6 +55,7 @@
       },
       {
         "id": "l2",
+        "optional": true,
         "title": {
           "en": "Hot Context brief",
           "zh": "Hot Context brief"

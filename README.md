@@ -6,46 +6,32 @@ Decision memory that follows the work, not the Agent.
 
 Cairn keeps confirmed project decisions in a repository you own, then brings the right decision into the right task Context at the right time. It works with Claude Code, Codex, and other local Agents that can load a `SKILL.md`, read files, and run Python.
 
-![Cairn Context architecture: routed Skill and three-layer recall](docs/assets/mechanism.en.svg)
+![An old ledger, a blue notebook, a magnifying glass, and a cairn](docs/assets/cover.webp)
 
-*The Agent judges relevance. L2 is temporary and verifiable. L3 preserves durable truth.*
+*Default recall: browse the current decision index, then read relevant originals. L2 is optional; L3 preserves durable truth.*
 
-## What changed
+## Ordinary recall: index, then originals
 
-Cairn has two cooperating planes.
+Check validation and index status, then browse the index if current and reviewable:
 
-### Skill control plane
+```bash
+python3 ~/cairn/scripts/cairn.py status --project your-project
+cat ~/cairn/projects/your-project/decisions-index.md
+```
 
-`SKILL.md` stays small. It keeps the product boundary, six hard rules, configuration resolution, and task routing. The Agent loads one focused contract only when the task needs it:
+The index is navigation. Open the relevant original before adopting its scope or conclusion:
 
-- `references/recall.md` — find decisions and diagnose incomplete Context;
-- `references/record.md` — create, supersede, revoke, or correct a decision;
-- `references/operations.md` — recover interrupted writes and handle synchronization;
-- `references/access.md` — the exact CLI and JSON contract.
+```bash
+python3 ~/cairn/scripts/cairn.py get \
+  --project your-project \
+  --id decision-id
+```
 
-### Context data plane
+If the index is missing, stale or too large to review, use `list --project your-project` and continue needed pages with its snapshot, then use `get`. Recall does not silently regenerate the index. See [the recall route](references/recall.md) for diagnostics, history and concurrent-change limits.
 
-Cairn uses three layers without changing what a durable decision is:
+## Optional focused brief (L2)
 
-1. **L1 · Current Context** — the host Agent's current task, user input, and evidence already loaded.
-2. **L2 · Hot Context brief** — a short-lived, task-scoped set of candidate decisions held by the host.
-3. **L3 · Long-term decisions** — the repository, the sole source of truth for original records, history, corrections, and revisions.
-
-If L1 already has enough evidence, the Agent continues. If a decision is missing, it checks L2. If L2 is incomplete, stale, truncated, conflicted, or insufficient, the Agent reads the exact L3 record. Known decision IDs and lifecycle changes go directly to L3.
-
-## What it does
-
-- Preserves confirmed decisions across Agent sessions and tools.
-- Returns a bounded candidate brief for one project and work thread.
-- Verifies a brief against the current project snapshot before reuse.
-- Keeps the original decision, scope, exclusions, overturn conditions, source, and revision available in L3.
-- Preserves history when a decision is replaced or revoked.
-- Records corrections without silently rewriting the past.
-- Refuses incomplete, conflicting, stale, or unsafe operations with structured diagnostics.
-
-## Try the recall flow
-
-Build a task-scoped L2 brief:
+For a bounded topic or repeated narrow lookup, build a task-scoped L2 brief when useful:
 
 ```bash
 python3 ~/cairn/scripts/cairn.py brief \
@@ -72,13 +58,44 @@ The result is one of these behaviors:
 
 Brief selection is deterministic literal matching over decision IDs, titles, conclusions, and scopes. It does not claim semantic completeness. An empty brief is not proof that no relevant decision exists.
 
-Open an exact L3 decision when you know its ID or need the full source:
+![Routed Skill and the optional L2 branch](docs/assets/mechanism.en.svg)
 
-```bash
-python3 ~/cairn/scripts/cairn.py get \
-  --project your-project \
-  --id decision-id
-```
+*The diagram illustrates the optional brief path. Ordinary recall uses the index and relevant originals without traversing L2.*
+
+## Routing and optional Context layers
+
+The index-to-original path is the default. These cooperating planes describe how the Skill and optional briefs support it.
+
+### Skill control plane
+
+`SKILL.md` stays small. It keeps the product boundary, six hard rules, configuration resolution, and task routing. The Agent loads one focused contract only when the task needs it:
+
+- `references/recall.md` — find decisions and diagnose incomplete Context;
+- `references/record.md` — create, supersede, revoke, or correct a decision;
+- `references/operations.md` — recover interrupted writes and handle synchronization;
+- `references/access.md` — the exact CLI and JSON contract.
+
+### Context data plane
+
+Cairn uses three layers without changing what a durable decision is:
+
+1. **L1 · Current Context** — the host Agent's current task, user input, and evidence already loaded.
+2. **L2 · Hot Context brief (optional)** — a short-lived, task-scoped set of candidate decisions held by the host.
+3. **L3 · Long-term decisions** — the repository, the sole source of truth for original records, history, corrections, and revisions.
+
+If L1 already has enough evidence, the Agent continues. Otherwise it browses the project's current decision index, judges relevance across the summaries, and reads the relevant L3 originals. A missing, stale, oversized or insufficient index falls back to `list`/`get`. Known IDs, lifecycle changes, conflicts and high-impact verification go directly to L3.
+
+L2 remains available when a bounded focus-specific projection helps, or when explicitly requested. It is not a required step before ordinary recall. Its candidates do not establish semantic coverage; return to index/list/get when they do not cover the task.
+
+## What it does
+
+- Preserves confirmed decisions across Agent sessions and tools.
+- Returns a bounded candidate brief for one project and work thread.
+- Verifies a brief against the current project snapshot before reuse.
+- Keeps the original decision, scope, exclusions, overturn conditions, source, and revision available in L3.
+- Preserves history when a decision is replaced or revoked.
+- Records corrections without silently rewriting the past.
+- Refuses incomplete, conflicting, stale, or unsafe operations with structured diagnostics.
 
 ## Durable decision contract
 
@@ -159,6 +176,12 @@ The installer:
 
 It refuses to overwrite a non-empty repository, an existing Skill, or a configuration that points somewhere else.
 
+For recurring use, also check the host instructions loaded for your project.
+Installing a Skill does not guarantee that future tasks select it. The
+[connection procedure](docs/connect.md#optional-host-entry-for-recurring-use)
+provides an optional scoped entry and fresh-session checks for recall, capture,
+and ordinary tasks. The installer does not edit host entry files.
+
 ## Existing installations
 
 Updating this public checkout does not change an installed Skill or private repository. Inspect first:
@@ -181,6 +204,9 @@ python3 install.py upgrade --codex --claude-code --json
 ```
 
 Upgrade preserves decisions, project files, protocol text, configuration, and synchronization settings. Passing a host flag replaces the installed Skill files with this public version, so review customized Skills before upgrading them.
+
+Review expired pilot limits and stale capability claims in existing project
+instructions separately; upgrading scripts or Skills does not update them.
 
 ## Safety and recovery
 
